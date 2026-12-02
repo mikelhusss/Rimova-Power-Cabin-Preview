@@ -1,0 +1,1765 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIMOWA Power Cabin · Interactive 3D concept</title>
+  <meta name="description" content="Interactive 3D concept of the RIMOWA Power Cabin: a luxury cabin case with a removable 99 Wh power module. Student project, Group 5, IE University.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Manrope:wght@600;800&display=swap">
+  <style>
+:root {
+  --dark: #16171b;
+  --dark2: #222329;
+  --light: #eceae6;
+  --card: #f7f6f3;
+  --ink: #16171b;
+  --body: #4a4a50;
+  --muted: #7a7770;
+  --acc: #e2552d;
+  --accink: #b4401e;
+  --line: #d6d3cd;
+  --panel-w: 400px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: 'Inter', system-ui, -apple-system, Segoe UI, Arial, sans-serif;
+  color: var(--ink);
+  background: var(--light);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+
+#app { display: flex; height: 100vh; }
+
+/* ---------- stage ---------- */
+#stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, #f4f3f0 0%, #e6e3de 60%, #d9d5cf 100%);
+}
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+
+#brandmark { position: absolute; left: 28px; top: 24px; pointer-events: none; }
+#brandmark .word { display: block; font-family: 'Manrope', Arial, sans-serif; font-weight: 800; letter-spacing: 0.32em; font-size: 20px; }
+#brandmark .sub { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); letter-spacing: 0.04em; }
+
+#hint { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font-size: 13px; color: var(--muted); pointer-events: none; }
+
+#labels { position: absolute; inset: 0; pointer-events: none; }
+.tag {
+  position: absolute; left: 0; top: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none;
+  pointer-events: auto; white-space: nowrap;
+  transform: translate(-13px, -13px);
+}
+.tag b {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--dark); color: var(--light);
+  font-size: 12px; font-weight: 600;
+  box-shadow: 0 0 0 3px rgba(236, 234, 230, 0.75);
+  transition: background 0.2s;
+}
+.tag span {
+  font-size: 12px; font-weight: 600;
+  background: rgba(247, 246, 243, 0.92); color: var(--ink);
+  padding: 4px 9px; border-radius: 20px;
+  opacity: 0; transform: translateX(-4px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.tag:hover span, .tag.on span { opacity: 1; transform: none; }
+.tag.on b, .tag:hover b { background: var(--acc); color: var(--dark); }
+
+#floattag {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-50%, -130%);
+  background: var(--dark); color: var(--light);
+  font-size: 13px; font-weight: 600;
+  padding: 7px 12px; border-radius: 20px; white-space: nowrap; pointer-events: none;
+}
+#floattag::after {
+  content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px;
+  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--dark);
+}
+
+#caption {
+  position: absolute; left: 28px; bottom: 54px;
+  max-width: 440px;
+  background: rgba(22, 23, 27, 0.92); color: var(--light);
+  border-radius: 18px; padding: 20px 22px;
+  animation: rise 0.45s cubic-bezier(.2,.7,.2,1);
+}
+#caption .k { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc); }
+#caption h2 { margin: 0 0 8px; font-family: 'Manrope', Arial, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
+#caption p { margin: 0; font-size: 15px; line-height: 1.5; color: #c9c5be; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+#timer { position: absolute; right: 28px; top: 24px; width: 96px; height: 96px; display: grid; place-items: center; }
+#timer svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+#timer circle { fill: none; stroke-width: 5; }
+#timer .track { stroke: rgba(22, 23, 27, 0.12); }
+#timer .bar { stroke: var(--acc); stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; }
+#timer span { font-family: 'Manrope', Arial, sans-serif; font-weight: 800; font-size: 20px; }
+
+#nogl { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; }
+
+/* ---------- panel ---------- */
+#panel {
+  width: var(--panel-w); flex: none;
+  background: var(--dark); color: var(--light);
+  display: flex; flex-direction: column;
+  overflow-y: auto;
+  padding: 28px 26px 18px;
+}
+.eyebrow { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--acc); }
+#panel h1 { margin: 8px 0 6px; font-family: 'Manrope', Arial, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.lede { margin: 0; color: #bdb9b2; font-size: 15px; }
+
+.tabs { display: flex; gap: 4px; margin: 22px 0 18px; background: var(--dark2); border-radius: 12px; padding: 4px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 9px 6px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #bdb9b2; }
+.tabs button[aria-selected="true"] { background: var(--light); color: var(--dark); }
+
+.pane { display: flex; flex-direction: column; gap: 18px; }
+.block { display: flex; flex-direction: column; gap: 10px; }
+.label { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8f8b84; }
+.label span { color: var(--light); letter-spacing: 0.02em; text-transform: none; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg button {
+  text-align: left; border: 1.5px solid #3a3b42; background: none; border-radius: 12px;
+  padding: 10px 12px; font-weight: 600; font-size: 15px;
+}
+.seg button small { display: block; font-weight: 400; font-size: 12px; color: #a8a49d; margin-top: 2px; }
+.seg button.on { border-color: var(--acc); background: rgba(226, 85, 45, 0.1); }
+
+#swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+.sw {
+  width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  position: relative;
+}
+.sw.on::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--acc); }
+
+.range { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #bdb9b2; }
+.range input { width: 100%; accent-color: var(--acc); }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1.5px solid #3a3b42; background: none; border-radius: 30px;
+  padding: 7px 13px; font-size: 13px; font-weight: 600; color: var(--light);
+}
+.chip.on { border-color: var(--light); background: var(--light); color: var(--dark); }
+.chip.primary { background: var(--acc); border-color: var(--acc); color: var(--dark); }
+.chip:disabled { opacity: 0.4; cursor: default; }
+
+#parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+#parts li button {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  border: 0; background: none; text-align: left;
+  padding: 8px 6px; border-radius: 10px; font-size: 14px;
+}
+#parts li button:hover { background: var(--dark2); }
+#parts li button.on { background: var(--dark2); }
+#parts li b {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px;
+  background: #3a3b42; color: var(--light);
+}
+#parts li button.on b { background: var(--acc); color: var(--dark); }
+
+.card { background: var(--dark2); border-radius: 14px; padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; font-family: 'Manrope', Arial, sans-serif; font-size: 18px; }
+.card p { margin: 0; font-size: 14px; line-height: 1.55; color: #c9c5be; }
+
+#steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#steps button {
+  width: 100%; text-align: left; border: 1.5px solid #3a3b42; background: none;
+  border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start;
+}
+#steps button b { font-family: 'Manrope', Arial, sans-serif; font-size: 18px; color: var(--acc); min-width: 26px; }
+#steps button strong { display: block; font-size: 15px; }
+#steps button small { display: block; font-size: 13px; color: #a8a49d; margin-top: 2px; line-height: 1.4; }
+#steps button.on { border-color: var(--acc); background: rgba(226, 85, 45, 0.1); }
+
+.note { margin: 0; font-size: 13px; line-height: 1.5; color: #8f8b84; }
+
+table.specs { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.specs th { text-align: left; vertical-align: top; font-weight: 600; color: #8f8b84; padding: 10px 12px 10px 0; width: 82px; border-bottom: 1px solid #2e2f35; }
+table.specs td { padding: 10px 0; color: var(--light); line-height: 1.45; border-bottom: 1px solid #2e2f35; }
+
+#panel footer { margin-top: auto; padding-top: 22px; font-size: 12px; color: #77736c; line-height: 1.5; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 860px) {
+  #app { flex-direction: column; height: auto; }
+  #stage { height: 62vh; flex: none; }
+  #panel { width: 100%; }
+  #caption { left: 12px; right: 12px; bottom: 40px; max-width: none; padding: 14px 16px; }
+  #caption h2 { font-size: 20px; }
+  #timer { right: 12px; top: 12px; width: 72px; height: 72px; }
+  #brandmark { left: 16px; top: 14px; }
+  .tag span { display: none; }
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="gl" aria-label="3D model of the RIMOWA Power Cabin concept. Drag to rotate, scroll to zoom, click a part for details."></canvas>
+    <div id="labels" aria-hidden="false"></div>
+    <div id="floattag" hidden></div>
+
+    <div id="brandmark">
+      <span class="word">RIMOWA</span>
+      <span class="sub">Power Cabin · interactive concept</span>
+    </div>
+
+    <div id="caption" hidden>
+      <p class="k" id="cap-k"></p>
+      <h2 id="cap-h"></h2>
+      <p id="cap-p"></p>
+    </div>
+
+    <div id="timer" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" class="track"/>
+        <circle cx="32" cy="32" r="28" class="bar" id="timer-bar"/>
+      </svg>
+      <span id="timer-t">0.0 s</span>
+    </div>
+
+    <p id="hint">Drag to rotate · Scroll or pinch to zoom · Click a part</p>
+
+    <div id="nogl" hidden>
+      <h2>3D isn’t available here</h2>
+      <p>This page needs WebGL 2. Try a recent version of Chrome, Edge, Firefox or Safari.</p>
+    </div>
+  </main>
+
+  <aside id="panel">
+    <header>
+      <p class="eyebrow">Group 5 · Marketing Management</p>
+      <h1>RIMOWA Power Cabin</h1>
+      <p class="lede">One battery. Out in five seconds.</p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="explore" aria-selected="true">Explore</button>
+      <button role="tab" data-tab="how" aria-selected="false">How it works</button>
+      <button role="tab" data-tab="specs" aria-selected="false">Specs</button>
+    </nav>
+
+    <section class="pane" data-pane="explore">
+      <div class="block">
+        <p class="label">Edition</p>
+        <div class="seg" id="editions">
+          <button data-edition="original" class="on">Original<small>Aluminium · €1,490</small></button>
+          <button data-edition="essential">Essential<small>Polycarbonate · €990</small></button>
+        </div>
+      </div>
+
+      <div class="block">
+        <p class="label">Colour · <span id="colour-name">Silver</span></p>
+        <div id="swatches"></div>
+      </div>
+
+      <div class="block">
+        <p class="label">View</p>
+        <label class="range">
+          <span>Exploded view</span>
+          <input type="range" id="explode" min="0" max="100" value="0">
+        </label>
+        <div class="row">
+          <button class="chip" id="btn-handle">Extend handle</button>
+          <button class="chip on" id="btn-labels">Labels on</button>
+          <button class="chip" id="btn-rotate">Auto-rotate</button>
+          <button class="chip" id="btn-reset">Reset view</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <p class="label">Components</p>
+        <ol id="parts"></ol>
+      </div>
+
+      <div class="card" id="info">
+        <h3 id="info-h">Click any part</h3>
+        <p id="info-p">Click a component on the model or in the list to see what it does.</p>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="how" hidden>
+      <ol id="steps"></ol>
+      <div class="row">
+        <button class="chip" id="btn-prev">← Back</button>
+        <button class="chip primary" id="btn-play">▶ Play all</button>
+        <button class="chip" id="btn-next">Next →</button>
+      </div>
+      <p class="note">The case is designed for the strictest airline rules: the battery is under 100 Wh, comes out in seconds and travels in the cabin, never in the hold.</p>
+    </section>
+
+    <section class="pane" data-pane="specs" hidden>
+      <table class="specs">
+        <tr><th>Battery</th><td>Removable Power Module, 99 Wh (under the 100 Wh airline limit)</td></tr>
+        <tr><th>Charging</th><td>3 × USB-C Power Delivery ports · wireless pad on the lid</td></tr>
+        <tr><th>Safety</th><td>Certified cells: UN 38.3 · IEC 62133 · rating laser-etched on the module</td></tr>
+        <tr><th>Eject</th><td>One press, about 5 seconds</td></tr>
+        <tr><th>Shell</th><td>Original: grooved anodised aluminium · Essential: polycarbonate</td></tr>
+        <tr><th>Size</th><td>Cabin size, approx. 55 × 40 × 23 cm</td></tr>
+        <tr><th>Price</th><td>Essential €990 · Original €1,490</td></tr>
+        <tr><th>Service</th><td>Spare module €250 · module swap €150 at RIMOWA boutiques</td></tr>
+        <tr><th>Next</th><td>Gen 2 (R&amp;D): wheel generator tops up the module while you walk</td></tr>
+      </table>
+      <p class="note">Figures from Group 5’s marketing plan. Concept visualisation, not a real product.</p>
+    </section>
+
+    <footer>
+      Student concept by Group 5, IE University. Not affiliated with or endorsed by RIMOWA.
+    </footer>
+  </aside>
+</div>
+
+<script>
+// Small column-major 4x4 matrix and vector helpers (no dependencies).
+(function () {
+  const M4 = {
+    ident() {
+      return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    },
+    mul(a, b) {
+      const o = new Float32Array(16);
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          let s = 0;
+          for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k];
+          o[i * 4 + j] = s;
+        }
+      }
+      return o;
+    },
+    chain(...ms) {
+      return ms.reduce((acc, m) => M4.mul(acc, m));
+    },
+    perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy / 2);
+      const nf = 1 / (near - far);
+      return new Float32Array([
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) * nf, -1,
+        0, 0, 2 * far * near * nf, 0,
+      ]);
+    },
+    lookAt(eye, target, up) {
+      let z = V3.norm(V3.sub(eye, target));
+      let x = V3.norm(V3.cross(up, z));
+      let y = V3.cross(z, x);
+      return new Float32Array([
+        x[0], y[0], z[0], 0,
+        x[1], y[1], z[1], 0,
+        x[2], y[2], z[2], 0,
+        -V3.dot(x, eye), -V3.dot(y, eye), -V3.dot(z, eye), 1,
+      ]);
+    },
+    translate(x, y, z) {
+      return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+    },
+    scale(x, y, z) {
+      return new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
+    },
+    rotX(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]);
+    },
+    rotY(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]);
+    },
+    rotZ(a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    },
+    point(m, p) {
+      const x = p[0], y = p[1], z = p[2];
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      return [
+        (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
+        (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
+        (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
+        w,
+      ];
+    },
+    dir(m, d) {
+      return [
+        m[0] * d[0] + m[4] * d[1] + m[8] * d[2],
+        m[1] * d[0] + m[5] * d[1] + m[9] * d[2],
+        m[2] * d[0] + m[6] * d[1] + m[10] * d[2],
+      ];
+    },
+  };
+
+  const V3 = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: (a) => Math.hypot(a[0], a[1], a[2]),
+    norm(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    },
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+  };
+
+  // sRGB hex -> linear RGB array
+  function hexLin(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+      c /= 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+  }
+
+  const Ease = {
+    inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    out: (t) => 1 - Math.pow(1 - t, 3),
+    lin: (t) => t,
+  };
+
+  window.PC = window.PC || {};
+  Object.assign(window.PC, { M4, V3, hexLin, Ease });
+})();
+
+</script>
+<script>
+// Procedural geometry: rounded boxes, cylinders, transforms and merging.
+(function () {
+  const { M4 } = window.PC;
+
+  // Coordinates along one axis so that, after projecting onto the rounded
+  // corner, vertices sit at evenly spaced angles on the arc.
+  function axisCoords(half, r, m, flatSeg) {
+    const inner = Math.max(half - r, 0);
+    const a = [];
+    for (let k = m; k >= 1; k--) a.push(-(inner + r * Math.tan((k / m) * (Math.PI / 4))));
+    for (let k = 0; k <= flatSeg; k++) a.push(-inner + (2 * inner * k) / flatSeg);
+    for (let k = 1; k <= m; k++) a.push(inner + r * Math.tan((k / m) * (Math.PI / 4)));
+    return a;
+  }
+
+  function roundedBox(w, h, d, r, m = 5) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2, d / 2));
+    const half = [w / 2, h / 2, d / 2];
+    const inner = half.map((x) => x - r);
+    const coords = half.map((hh) => axisCoords(hh, r, m, Math.max(1, Math.ceil(((hh - r) * 2) / 3))));
+    const P = [], N = [], I = [];
+    const faces = [[0, 1, 2], [1, 2, 0], [2, 0, 1]]; // [normal axis, u axis, v axis]
+    for (const [na, u, v] of faces) {
+      for (const s of [-1, 1]) {
+        const cu = coords[u], cv = coords[v];
+        const base = P.length / 3;
+        for (let j = 0; j < cv.length; j++) {
+          for (let i = 0; i < cu.length; i++) {
+            const p = [0, 0, 0];
+            p[na] = s * half[na];
+            p[u] = cu[i];
+            p[v] = cv[j];
+            const inn = [0, 1, 2].map((k) => Math.max(-inner[k], Math.min(inner[k], p[k])));
+            const o = [p[0] - inn[0], p[1] - inn[1], p[2] - inn[2]];
+            const L = Math.hypot(o[0], o[1], o[2]);
+            let n;
+            if (L < 1e-9 || r === 0) {
+              n = [0, 0, 0];
+              n[na] = s;
+            } else n = [o[0] / L, o[1] / L, o[2] / L];
+            if (r === 0) P.push(p[0], p[1], p[2]);
+            else P.push(inn[0] + n[0] * r, inn[1] + n[1] * r, inn[2] + n[2] * r);
+            N.push(n[0], n[1], n[2]);
+          }
+        }
+        const nu = cu.length;
+        for (let j = 0; j < cv.length - 1; j++) {
+          for (let i = 0; i < nu - 1; i++) {
+            const a = base + j * nu + i, b = a + 1, c = a + nu, e = c + 1;
+            I.push(a, b, e, a, e, c);
+          }
+        }
+      }
+    }
+    return { positions: new Float32Array(P), normals: new Float32Array(N), indices: new Uint32Array(I) };
+  }
+
+  // Cylinder along Y, centred on the origin. Optional bevel-free caps.
+  function cylinder(r, h, seg = 40, caps = true) {
+    const P = [], N = [], I = [];
+    const hh = h / 2;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      P.push(c * r, -hh, s * r, c * r, hh, s * r);
+      N.push(c, 0, s, c, 0, s);
+    }
+    for (let i = 0; i < seg; i++) {
+      const a = i * 2;
+      I.push(a, a + 1, a + 3, a, a + 3, a + 2);
+    }
+    if (caps) {
+      for (const sy of [-1, 1]) {
+        const centre = P.length / 3;
+        P.push(0, sy * hh, 0);
+        N.push(0, sy, 0);
+        for (let i = 0; i <= seg; i++) {
+          const a = (i / seg) * Math.PI * 2;
+          P.push(Math.cos(a) * r, sy * hh, Math.sin(a) * r);
+          N.push(0, sy, 0);
+        }
+        for (let i = 0; i < seg; i++) I.push(centre, centre + 1 + i, centre + 2 + i);
+      }
+    }
+    return { positions: new Float32Array(P), normals: new Float32Array(N), indices: new Uint32Array(I) };
+  }
+
+  function transform(g, m) {
+    const P = new Float32Array(g.positions.length);
+    const N = new Float32Array(g.normals.length);
+    for (let i = 0; i < g.positions.length; i += 3) {
+      const p = M4.point(m, [g.positions[i], g.positions[i + 1], g.positions[i + 2]]);
+      P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2];
+      const n = M4.dir(m, [g.normals[i], g.normals[i + 1], g.normals[i + 2]]);
+      const l = Math.hypot(n[0], n[1], n[2]) || 1;
+      N[i] = n[0] / l; N[i + 1] = n[1] / l; N[i + 2] = n[2] / l;
+    }
+    return { positions: P, normals: N, indices: g.indices };
+  }
+
+  function merge(list) {
+    let pc = 0, ic = 0;
+    for (const g of list) { pc += g.positions.length; ic += g.indices.length; }
+    const P = new Float32Array(pc), N = new Float32Array(pc), I = new Uint32Array(ic);
+    let po = 0, io = 0;
+    for (const g of list) {
+      P.set(g.positions, po);
+      N.set(g.normals, po);
+      const off = po / 3;
+      for (let i = 0; i < g.indices.length; i++) I[io + i] = g.indices[i] + off;
+      po += g.positions.length;
+      io += g.indices.length;
+    }
+    return { positions: P, normals: N, indices: I };
+  }
+
+  function plane(size) {
+    const s = size / 2;
+    return {
+      positions: new Float32Array([-s, 0, -s, s, 0, -s, s, 0, s, -s, 0, s]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    };
+  }
+
+  window.PC.Geo = { roundedBox, cylinder, transform, merge, plane };
+})();
+
+</script>
+<script>
+// Minimal WebGL2 renderer: physically inspired metal/plastic shading,
+// procedural grooves, a soft contact-shadow floor and colour-ID picking.
+(function () {
+  const VS = `#version 300 es
+  in vec3 aPos; in vec3 aNor;
+  uniform mat4 uModel; uniform mat4 uViewProj;
+  out vec3 vW; out vec3 vN; out vec3 vO; out vec3 vON;
+  void main(){
+    vec4 w = uModel * vec4(aPos, 1.0);
+    vW = w.xyz; vN = mat3(uModel) * aNor; vO = aPos; vON = aNor;
+    gl_Position = uViewProj * w;
+  }`;
+
+  const FS = `#version 300 es
+  precision highp float;
+  in vec3 vW; in vec3 vN; in vec3 vO; in vec3 vON;
+  uniform mat4 uModel;
+  uniform vec3 uCam;
+  uniform vec3 uColor; uniform float uMetal; uniform float uRough;
+  uniform vec3 uEmis;
+  uniform vec4 uRibs;      // x on, y spacing, z strength, w face axis (0 = z faces, 1 = y faces)
+  uniform vec4 uRibBox;    // half extents of the grooved area (u, v) + fade
+  uniform float uSeam;     // object-space z of the lid seam (>900 = none)
+  uniform float uHi;       // highlight amount
+  uniform float uAlpha;
+  uniform float uTime;
+  out vec4 o;
+  const float PI = 3.14159265;
+
+  vec3 sky(vec3 d, float rough){
+    float t = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 c = mix(vec3(0.10, 0.095, 0.09), vec3(0.92, 0.90, 0.87), smoothstep(0.15, 0.95, t));
+    float p = mix(160.0, 5.0, rough);
+    float amp = mix(1.0, 0.18, rough);
+    c += amp * vec3(4.0, 3.9, 3.7) * pow(max(dot(d, normalize(vec3(0.45, 0.75, 0.5))), 0.0), p);
+    c += amp * vec3(2.2, 2.25, 2.4) * pow(max(dot(d, normalize(vec3(-0.75, 0.35, 0.45))), 0.0), p * 0.6);
+    c += amp * vec3(1.7, 1.0, 0.7) * pow(max(dot(d, normalize(vec3(0.1, 0.25, -1.0))), 0.0), p * 0.5);
+    // a long strip light, gives the grooves their streaks
+    float strip = exp(-pow(d.x * 6.0 - 1.5, 2.0)) * smoothstep(0.2, 0.7, d.y);
+    c += amp * 1.6 * strip * vec3(1.0);
+    return c;
+  }
+  vec3 skyDiffuse(vec3 n){
+    float t = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+    return mix(vec3(0.16, 0.15, 0.14), vec3(0.95, 0.93, 0.90), t);
+  }
+
+  void main(){
+    vec3 nObj = normalize(vON);
+    vec3 base = uColor;
+    float rough = uRough;
+    float metal = uMetal;
+
+    // Grooves: perturb the normal with a periodic profile.
+    if (uRibs.x > 0.5) {
+      float faceMask; float u; float v;
+      if (uRibs.w < 0.5) { faceMask = smoothstep(0.75, 0.95, abs(nObj.z)); u = vO.x; v = vO.y; }
+      else { faceMask = smoothstep(0.75, 0.95, abs(nObj.y)); u = vO.x; v = vO.z; }
+      float fade = (1.0 - smoothstep(uRibBox.x - uRibBox.z, uRibBox.x, abs(u))) *
+                   (1.0 - smoothstep(uRibBox.y - uRibBox.z, uRibBox.y, abs(v)));
+      float ph = u / uRibs.y * 2.0 * PI;
+      // sharpened profile: broad flats, narrow grooves
+      float s = sin(ph);
+      float slope = sign(s) * pow(abs(s), 3.0);
+      nObj.x += slope * uRibs.z * faceMask * fade;
+      // darken the bottom of each groove slightly
+      base *= 1.0 - 0.18 * faceMask * fade * smoothstep(0.6, 1.0, cos(ph));
+      nObj = normalize(nObj);
+    }
+    // Lid seam: a dark rubber line round the case.
+    if (uSeam < 900.0) {
+      float sideMask = 1.0 - smoothstep(0.6, 0.9, abs(nObj.z));
+      float line = 1.0 - smoothstep(0.22, 0.34, abs(vO.z - uSeam));
+      float k = line * sideMask;
+      base = mix(base, vec3(0.018, 0.018, 0.02), k);
+      rough = mix(rough, 0.7, k);
+      metal = mix(metal, 0.0, k);
+    }
+
+    vec3 N = normalize(mat3(uModel) * nObj);
+    vec3 V = normalize(uCam - vW);
+    if (dot(N, V) < 0.0) N = -N;
+    rough = clamp(rough, 0.05, 1.0);
+    float NV = max(dot(N, V), 0.001);
+    vec3 F0 = mix(vec3(0.04), base, metal);
+    vec3 diffC = base * (1.0 - metal);
+
+    vec3 col = vec3(0.0);
+    vec3 Ls[3]; vec3 Cs[3];
+    Ls[0] = normalize(vec3(0.5, 0.9, 0.7));  Cs[0] = vec3(2.7, 2.6, 2.5);
+    Ls[1] = normalize(vec3(-0.8, 0.45, 0.35)); Cs[1] = vec3(0.9, 0.95, 1.05);
+    Ls[2] = normalize(vec3(0.1, 0.35, -1.0)); Cs[2] = vec3(0.9, 0.75, 0.6);
+    float a = rough * rough; float a2 = a * a;
+    float kk = (rough + 1.0) * (rough + 1.0) / 8.0;
+    for (int i = 0; i < 3; i++) {
+      vec3 L = Ls[i];
+      vec3 H = normalize(L + V);
+      float NL = max(dot(N, L), 0.0);
+      float NH = max(dot(N, H), 0.0);
+      float dd = NH * NH * (a2 - 1.0) + 1.0;
+      float D = a2 / (PI * dd * dd);
+      float G = (NL / (NL * (1.0 - kk) + kk)) * (NV / (NV * (1.0 - kk) + kk));
+      vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
+      vec3 spec = D * G * F / max(4.0 * NL * NV, 0.001);
+      col += ((1.0 - F) * diffC / PI + spec) * Cs[i] * NL;
+    }
+    vec3 R = reflect(-V, N);
+    vec3 Fr = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NV, 5.0);
+    col += diffC * skyDiffuse(N) * 0.45;
+    col += Fr * sky(R, rough) * mix(0.55, 1.0, metal);
+    col += uEmis;
+    // selection glow
+    float rim = pow(1.0 - NV, 2.0);
+    col += vec3(0.95, 0.28, 0.10) * uHi * (0.18 + 0.9 * rim);
+
+    // ACES-ish tone map + gamma
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+    o = vec4(col * uAlpha, uAlpha);
+  }`;
+
+  const PICK_FS = `#version 300 es
+  precision highp float;
+  uniform vec3 uId;
+  out vec4 o;
+  void main(){ o = vec4(uId, 1.0); }`;
+
+  const GROUND_VS = `#version 300 es
+  in vec3 aPos;
+  uniform mat4 uViewProj;
+  out vec2 vXZ;
+  void main(){ vXZ = aPos.xz; gl_Position = uViewProj * vec4(aPos, 1.0); }`;
+
+  const GROUND_FS = `#version 300 es
+  precision highp float;
+  in vec2 vXZ;
+  uniform vec4 uBlob[4];   // centre x, z, half x, half z
+  uniform vec4 uBlobK[4];  // strength, corner radius, -, -
+  out vec4 o;
+  float sdRoundRect(vec2 p, vec2 b, float r){
+    vec2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  }
+  void main(){
+    float sh = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float k = uBlobK[i].x;
+      if (k <= 0.0) continue;
+      float d = sdRoundRect(vXZ - uBlob[i].xy, uBlob[i].zw, uBlobK[i].y);
+      float soft = 1.0 - smoothstep(-4.0, 22.0, d);
+      float contact = 1.0 - smoothstep(-2.0, 3.0, d);
+      sh += k * (0.22 * soft + 0.30 * contact);
+    }
+    sh = clamp(sh, 0.0, 0.6);
+    o = vec4(vec3(0.07, 0.065, 0.06) * sh, sh);
+  }`;
+
+  function compile(gl, vs, fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.bindAttribLocation(p, 1, 'aNor');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p, i);
+      u[info.name.replace('[0]', '')] = gl.getUniformLocation(p, info.name);
+    }
+    return { p, u };
+  }
+
+  class Renderer {
+    constructor(canvas) {
+      const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+      if (!gl) throw new Error('WebGL2 is not available in this browser.');
+      this.gl = gl;
+      this.canvas = canvas;
+      this.main = compile(gl, VS, FS);
+      this.pick = compile(gl, VS, PICK_FS);
+      this.ground = compile(gl, GROUND_VS, GROUND_FS);
+      this.groundMesh = this.mesh(window.PC.Geo.plane(600));
+      this.pickFb = null;
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+
+    mesh(g) {
+      const gl = this.gl;
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const mk = (data, loc) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      };
+      mk(g.positions, 0);
+      mk(g.normals, 1);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.indices, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: g.indices.length };
+    }
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+      return [w, h];
+    }
+
+    // items: [{mesh, model, mat:{color,metal,rough,emis,ribs,ribBox,seam,alpha}, hi}]
+    draw(items, viewProj, cam, blobs, time) {
+      const gl = this.gl;
+      const [w, h] = this.resize();
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // floor shadow first, no depth write
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      const G = this.ground;
+      gl.useProgram(G.p);
+      gl.uniformMatrix4fv(G.u.uViewProj, false, viewProj);
+      const bl = new Float32Array(16), bk = new Float32Array(16);
+      blobs.slice(0, 4).forEach((b, i) => {
+        bl.set([b.x, b.z, b.hx, b.hz], i * 4);
+        bk.set([b.k, b.r || 2, 0, 0], i * 4);
+      });
+      gl.uniform4fv(G.u.uBlob, bl);
+      gl.uniform4fv(G.u.uBlobK, bk);
+      gl.bindVertexArray(this.groundMesh.vao);
+      gl.drawElements(gl.TRIANGLES, this.groundMesh.count, gl.UNSIGNED_INT, 0);
+      gl.depthMask(true);
+
+      const P = this.main;
+      gl.useProgram(P.p);
+      gl.uniformMatrix4fv(P.u.uViewProj, false, viewProj);
+      gl.uniform3fv(P.u.uCam, cam);
+      gl.uniform1f(P.u.uTime, time);
+      const opaque = items.filter((it) => (it.mat.alpha ?? 1) >= 0.999);
+      const trans = items.filter((it) => {
+        const a = it.mat.alpha ?? 1;
+        return a < 0.999 && a > 0.003;
+      });
+      gl.disable(gl.BLEND);
+      for (const it of opaque) this._drawItem(it);
+      gl.enable(gl.BLEND);
+      for (const it of trans) this._drawItem(it);
+      gl.bindVertexArray(null);
+    }
+
+    _drawItem(it) {
+      const gl = this.gl, u = this.main.u, m = it.mat;
+      gl.uniformMatrix4fv(u.uModel, false, it.model);
+      gl.uniform3fv(u.uColor, m.color);
+      gl.uniform1f(u.uMetal, m.metal);
+      gl.uniform1f(u.uRough, m.rough);
+      gl.uniform3fv(u.uEmis, m.emis || [0, 0, 0]);
+      gl.uniform4fv(u.uRibs, m.ribs || [0, 1, 0, 0]);
+      gl.uniform4fv(u.uRibBox, m.ribBox || [1, 1, 0.1, 0]);
+      gl.uniform1f(u.uSeam, m.seam ?? 999);
+      gl.uniform1f(u.uHi, it.hi || 0);
+      gl.uniform1f(u.uAlpha, m.alpha ?? 1);
+      gl.bindVertexArray(it.mesh.vao);
+      gl.drawElements(gl.TRIANGLES, it.mesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // Returns the id drawn under (x, y) in CSS pixels, or 0.
+    pickAt(items, viewProj, x, y) {
+      const gl = this.gl;
+      const [w, h] = this.resize();
+      if (!this.pickFb || this.pickFb.w !== w || this.pickFb.h !== h) {
+        if (this.pickFb) {
+          gl.deleteFramebuffer(this.pickFb.fb);
+          gl.deleteTexture(this.pickFb.tex);
+          gl.deleteRenderbuffer(this.pickFb.rb);
+        }
+        const fb = gl.createFramebuffer();
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        const rb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+        this.pickFb = { fb, tex, rb, w, h };
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.pickFb.fb);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const P = this.pick;
+      gl.useProgram(P.p);
+      gl.uniformMatrix4fv(P.u.uViewProj, false, viewProj);
+      for (const it of items) {
+        if (!it.pickId || (it.mat.alpha ?? 1) < 0.5) continue;
+        gl.uniformMatrix4fv(P.u.uModel, false, it.model);
+        gl.uniform3f(P.u.uId, (it.pickId & 255) / 255, ((it.pickId >> 8) & 255) / 255, 0);
+        gl.bindVertexArray(it.mesh.vao);
+        gl.drawElements(gl.TRIANGLES, it.mesh.count, gl.UNSIGNED_INT, 0);
+      }
+      const dpr = w / this.canvas.clientWidth;
+      const px = new Uint8Array(4);
+      gl.readPixels(Math.round(x * dpr), Math.round(h - y * dpr), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindVertexArray(null);
+      return px[0] + (px[1] << 8);
+    }
+  }
+
+  window.PC.Renderer = Renderer;
+})();
+
+</script>
+<script>
+// The RIMOWA Power Cabin concept, built from primitives. Units: centimetres.
+// Origin: floor, centre of the case. +Y up, +Z front, +X right.
+(function () {
+  const { M4, hexLin, Geo } = window.PC;
+  const T = M4.translate;
+
+  // ---------- editions & colours ----------
+  const EDITIONS = {
+    original: {
+      label: 'Original',
+      material: 'Anodised aluminium',
+      price: '€1,490',
+      colours: [
+        { key: 'silver', name: 'Silver', hex: '#C9CBCE', metal: 1, rough: 0.26 },
+        { key: 'black', name: 'Matte Black', hex: '#2A2B2F', metal: 1, rough: 0.42 },
+        { key: 'titanium', name: 'Titanium', hex: '#B3A58F', metal: 1, rough: 0.3 },
+        { key: 'sage', name: 'Sage (concept)', hex: '#8D9A86', metal: 1, rough: 0.34 },
+      ],
+    },
+    essential: {
+      label: 'Essential',
+      material: 'Polycarbonate',
+      price: '€990',
+      colours: [
+        { key: 'black', name: 'Gloss Black', hex: '#1C1D20', metal: 0, rough: 0.16 },
+        { key: 'cream', name: 'Cream', hex: '#E6DFD0', metal: 0, rough: 0.22 },
+        { key: 'cactus', name: 'Cactus', hex: '#5F7360', metal: 0, rough: 0.2 },
+        { key: 'orange', name: 'Signal Orange', hex: '#E2552D', metal: 0, rough: 0.2 },
+      ],
+    },
+  };
+
+  const ACCENT = hexLin('#E2552D');
+
+  function materials(editionKey, colourKey) {
+    const ed = EDITIONS[editionKey];
+    const c = ed.colours.find((x) => x.key === colourKey) || ed.colours[0];
+    const shellColor = hexLin(c.hex);
+    const isAlu = editionKey === 'original';
+    const darkShell = colourKey === 'black';
+    return {
+      shell: {
+        color: shellColor, metal: c.metal, rough: c.rough,
+        ribs: [1, 3.3, 0.55, 0], ribBox: [17.2, 21.6, 1.6, 0], seam: 1.5,
+      },
+      trim: isAlu
+        ? { color: darkShell ? hexLin('#1E1F22') : shellColor.map((x) => x * 0.82), metal: 1, rough: c.rough + 0.08 }
+        : { color: hexLin('#1B1C1F'), metal: 0, rough: 0.55 },
+      rubber: { color: hexLin('#18181A'), metal: 0, rough: 0.75 },
+      leather: { color: hexLin('#2B2420'), metal: 0, rough: 0.55 },
+      tube: { color: hexLin('#9A9CA0'), metal: 1, rough: 0.22 },
+      module: {
+        color: hexLin('#3A3C42'), metal: 1, rough: 0.33,
+        ribs: [1, 1.1, 0.35, 1], ribBox: [6.6, 3.3, 0.6, 0],
+      },
+      accent: { color: ACCENT, metal: 0, rough: 0.3 },
+      port: { color: hexLin('#0D0D0F'), metal: 0, rough: 0.6 },
+      led: { color: hexLin('#1A1A1A'), metal: 0, rough: 0.3 },
+      pad: { color: hexLin('#141417'), metal: 0, rough: 0.08 },
+      padRing: { color: hexLin('#2A2A2E'), metal: 0, rough: 0.3 },
+      tray: { color: hexLin('#8E9298'), metal: 0, rough: 0.5 },
+      seat: { color: hexLin('#2B3139'), metal: 0, rough: 0.9 },
+      pocket: { color: hexLin('#3D4550'), metal: 0, rough: 0.95 },
+      phone: { color: hexLin('#202124'), metal: 1, rough: 0.3 },
+      screen: { color: hexLin('#050506'), metal: 0, rough: 0.05 },
+      button: { color: ACCENT, metal: 0, rough: 0.25 },
+    };
+  }
+
+  // ---------- parts ----------
+  // anchor: local point for the numbered label. explode: offset at full explode.
+  function buildParts() {
+    const rb = Geo.roundedBox, cyl = Geo.cylinder;
+    const parts = [];
+    const add = (p) => { parts.push(p); return p; };
+
+    add({
+      key: 'shell', n: 1, name: 'Grooved shell',
+      info: 'The signature RIMOWA grooves, in anodised aluminium (Original) or polycarbonate (Essential). Same cabin size as today: about 55 × 40 × 23 cm.',
+      group: 'case', pos: [0, 30, 0], explode: [0, 0, 0], anchor: [12, 10, 11.6],
+      meshes: [{ geo: rb(40, 48, 23, 3, 7), mat: 'shell' }],
+    });
+
+    const guardGeo = rb(6.6, 5, 6.6, 3.1, 6);
+    const guards = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const yy of [8.3, 51.7]) {
+      guards.push(Geo.transform(guardGeo, T(sx * 17.3, yy - 30, sz * 8.8)));
+    }
+    add({
+      key: 'guards', n: 9, name: 'Corner guards',
+      info: 'Eight reinforced corners take the knocks at the gate and on the belt.',
+      group: 'case', pos: [0, 30, 0], explode: [0, 0, 0], explodeScale: 1.12, anchor: [17.3, 21.7, 8.8],
+      meshes: [{ geo: Geo.merge(guards), mat: 'trim' }],
+    });
+
+    // wheels: 4 units
+    const housing = rb(5.2, 4, 5.2, 1.4, 4);
+    const wheel = Geo.transform(cyl(2.2, 1.25, 28), M4.rotZ(Math.PI / 2));
+    const axle = Geo.transform(cyl(0.45, 3.6, 16), M4.rotZ(Math.PI / 2));
+    const hous = [], wheels = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = sx * 15.5, z = sz * 7.5;
+      hous.push(Geo.transform(housing, T(x, 4.6, z)));
+      hous.push(Geo.transform(axle, T(x, 2.2, z)));
+      wheels.push(Geo.transform(wheel, T(x - 1.05, 2.2, z)));
+      wheels.push(Geo.transform(wheel, T(x + 1.05, 2.2, z)));
+    }
+    add({
+      key: 'wheels', n: 7, name: 'Multiwheel system',
+      info: 'Four double wheels that turn 360°. Gen 2 (in R&D): a small generator in the wheels tops up the module while you walk.',
+      group: 'case', pos: [0, 0, 0], explode: [0, -7, 0], anchor: [16.6, 2.2, 7.5],
+      meshes: [{ geo: Geo.merge(hous), mat: 'trim' }, { geo: Geo.merge(wheels), mat: 'rubber' }],
+    });
+
+    add({
+      key: 'handleBase', n: 6, name: 'Telescopic handle',
+      info: 'Multi-stage telescopic handle. The power module sits right in front of its base, so it is always within reach.',
+      group: 'case', pos: [0, 54.6, -8.6], explode: [0, 4, -3], anchor: [9, 0.8, 0], link: 'handle',
+      meshes: [{ geo: rb(22, 1.6, 3.6, 0.7, 4), mat: 'trim' }],
+    });
+    const tubes = Geo.merge([
+      Geo.transform(cyl(0.85, 36, 20), T(-9, -18.8, 0)),
+      Geo.transform(cyl(0.85, 36, 20), T(9, -18.8, 0)),
+    ]);
+    add({
+      key: 'handle', n: 6, name: 'Telescopic handle', hideLabel: true,
+      info: 'Multi-stage telescopic handle. The power module sits right in front of its base, so it is always within reach.',
+      group: 'handle', pos: [0, 56.6, -8.6], explode: [0, 16, -3], anchor: [0, 1.3, 0],
+      meshes: [{ geo: rb(22, 2.6, 3.8, 1.2, 5), mat: 'leather' }, { geo: tubes, mat: 'tube' }],
+    });
+
+    add({
+      key: 'module', n: 2, name: 'Power Module · 99 Wh',
+      info: 'One removable 99 Wh battery, just under the 100 Wh airline limit. Certified cells (UN 38.3, IEC 62133), rating laser-etched on top. Works on its own as a power bank. Spare €250 · swap €150.',
+      group: 'module', pos: [0, 0, 0], explode: [0, 12, 4], anchor: [0, 1.4, 0],
+      meshes: [
+        { geo: rb(15, 2.4, 8, 0.9, 5), mat: 'module' },
+        { geo: rb(15.12, 0.3, 8.12, 0.9, 4), mat: 'accent', local: T(0, -0.55, 0) },
+        { geo: rb(3.6, 0.16, 0.5, 0.07, 2), mat: 'led', local: T(-4.6, 1.2, 2.7), led: true },
+      ],
+    });
+    const ports = Geo.merge([-1.7, 0, 1.7].map((x) => Geo.transform(rb(1.0, 0.38, 0.3, 0.15, 3), T(x, 0.1, 4.0))));
+    add({
+      key: 'ports', n: 5, name: '3 × USB-C PD ports',
+      info: 'Three USB-C Power Delivery ports on the module: laptop, phone and earbuds at once, in the case or out of it.',
+      group: 'module', pos: [0, 0, 0], explode: [0, 12, 4], anchor: [1.7, 0.1, 4.2],
+      meshes: [{ geo: ports, mat: 'port' }],
+    });
+
+    add({
+      key: 'eject', n: 3, name: 'Eject button',
+      info: 'One press releases the module. It is out in about five seconds, before the security tray even reaches you.',
+      group: 'case', pos: [0, 54.15, 3.4], explode: [0, 9, 3], anchor: [0, 0.3, 0],
+      meshes: [{ geo: cyl(0.95, 0.5, 28), mat: 'button' }],
+    });
+
+    add({
+      key: 'pad', n: 4, name: 'Wireless charging pad',
+      info: 'Put your phone on the lid while you wait at the gate. Powered by the module.',
+      group: 'case', pos: [-8.6, 54.08, 5.6], explode: [-3, 7, 3], anchor: [0, 0.2, 0],
+      meshes: [
+        { geo: cyl(4.15, 0.16, 48), mat: 'padRing', glow: true },
+        { geo: cyl(3.75, 0.24, 48), mat: 'pad' },
+      ],
+    });
+
+    const handleSide = Geo.merge([
+      Geo.transform(rb(2.2, 2.6, 2.4, 0.8, 3), T(-1.0, 0, -6.2)),
+      Geo.transform(rb(2.2, 2.6, 2.4, 0.8, 3), T(-1.0, 0, 6.2)),
+    ]);
+    add({
+      key: 'sideHandle', n: 10, name: 'Side carry handle',
+      info: 'Leather-wrapped grip for lifting the case into the overhead bin.',
+      group: 'case', pos: [21.9, 44, 0], explode: [8, 0, 0], anchor: [0.6, 0, 0],
+      meshes: [{ geo: rb(2.4, 2.0, 13, 1.0, 4), mat: 'leather' }, { geo: handleSide, mat: 'trim' }],
+    });
+
+    const lock = rb(4.2, 2.4, 1.0, 0.45, 3);
+    add({
+      key: 'locks', n: 8, name: 'TSA-approved locks',
+      info: 'Two TSA locks keep the case closed. The battery never has to be inside a locked bag at security.',
+      group: 'case', pos: [0, 49.5, 11.9], explode: [0, 0, 6], anchor: [10.5, 0, 0.6],
+      meshes: [{ geo: Geo.merge([Geo.transform(lock, T(-10.5, 0, 0)), Geo.transform(lock, T(10.5, 0, 0))]), mat: 'trim' }],
+    });
+
+    // ---------- props for "How it works" (not in the component list) ----------
+    add({
+      key: 'phone', prop: true, group: 'prop', pos: [-8.6, 54.75, 5.6], explode: [-3, 7, 3],
+      meshes: [
+        { geo: rb(14.6, 0.78, 7.1, 0.38, 4), mat: 'phone' },
+        { geo: rb(13.8, 0.06, 6.4, 0.3, 3), mat: 'screen', local: T(0, 0.4, 0), screen: true },
+      ],
+    });
+    const trayGeo = Geo.merge([
+      rb(42, 0.8, 30, 0.4, 3),
+      Geo.transform(rb(42, 5, 0.8, 0.4, 3), T(0, 2.5, 14.6)),
+      Geo.transform(rb(42, 5, 0.8, 0.4, 3), T(0, 2.5, -14.6)),
+      Geo.transform(rb(0.8, 5, 30, 0.4, 3), T(20.6, 2.5, 0)),
+      Geo.transform(rb(0.8, 5, 30, 0.4, 3), T(-20.6, 2.5, 0)),
+    ]);
+    add({ key: 'tray', prop: true, group: 'prop', pos: [62, 0.4, 0], meshes: [{ geo: trayGeo, mat: 'tray' }] });
+    add({
+      key: 'seat', prop: true, group: 'prop', pos: [-62, 37, -6],
+      meshes: [
+        { geo: rb(46, 72, 10, 4.5, 6), mat: 'seat' },
+        { geo: rb(38, 22, 1.4, 0.6, 3), mat: 'pocket', local: T(0, -11, 8.2) },
+      ],
+    });
+
+    // energy particles (charging animation)
+    const dot = rb(0.7, 0.7, 0.7, 0.35, 4);
+    for (let i = 0; i < 6; i++) {
+      add({ key: 'spark' + i, prop: true, spark: i, group: 'prop', pos: [0, 0, 0], meshes: [{ geo: dot, mat: 'spark' }] });
+    }
+    return parts;
+  }
+
+  const MODULE_HOME = [0, 55.0, -2.4];
+
+  window.PC.Model = { EDITIONS, materials, buildParts, MODULE_HOME, ACCENT };
+})();
+
+</script>
+<script>
+// App: state, camera, animation, picking and the side panel.
+(function () {
+  const { M4, V3, hexLin, Ease, Renderer, Model } = window.PC;
+  const T = M4.translate;
+  const $ = (s) => document.querySelector(s);
+
+  const canvas = $('#gl');
+  let R;
+  try {
+    R = new Renderer(canvas);
+  } catch (err) {
+    console.error(err);
+    $('#nogl').hidden = false;
+    $('#hint').hidden = true;
+    return;
+  }
+
+  // ---------- model ----------
+  const parts = Model.buildParts();
+  parts.forEach((p, i) => {
+    p.id = i + 1;
+    p.gl = p.meshes.map((m) => ({ ...m, mesh: R.mesh(m.geo), geo: null }));
+  });
+  const byKey = Object.fromEntries(parts.map((p) => [p.key, p]));
+  const components = [];
+  parts.forEach((p) => {
+    if (!p.prop && !components.find((c) => c.n === p.n)) components.push(p);
+  });
+  components.sort((a, b) => a.n - b.n);
+
+  // ---------- state ----------
+  const HOME = Model.MODULE_HOME;
+  const S = {
+    edition: 'original',
+    colour: 'silver',
+    explode: 0,
+    handle: 0,
+    labels: true,
+    autorotate: false,
+    selected: 0,
+    mode: 'explore',
+    step: -1,
+    module: { pos: HOME.slice(), rx: 0 },
+    eject: 0,
+    props: { phone: 0, tray: 0, seat: 0 },
+    charge: 0,
+    flow: 0,
+    padGlow: 0,
+    led: 0.5,
+    ledGreen: 0,
+    float: null,
+    timer: null,
+  };
+  let mats = Model.materials(S.edition, S.colour);
+
+  const VIEWS = {
+    home: { target: [0, 30, 0], yaw: 0.62, pitch: 0.2, dist: 158 },
+    charge: { target: [-3, 51, 2], yaw: 0.32, pitch: 0.58, dist: 84 },
+    eject: { target: [0, 58, 0], yaw: -0.6, pitch: 0.3, dist: 82 },
+    tray: { target: [31, 18, 0], yaw: 0.16, pitch: 0.42, dist: 175 },
+    seat: { target: [-31, 32, 0], yaw: 0.04, pitch: 0.14, dist: 190 },
+  };
+  const cam = JSON.parse(JSON.stringify(VIEWS.home));
+
+  // ---------- tweens ----------
+  const tweens = [];
+  function tween(obj, key, to, dur, ease = Ease.inOut) {
+    return new Promise((res) => {
+      for (let i = tweens.length - 1; i >= 0; i--) {
+        if (tweens[i].obj === obj && tweens[i].key === key) {
+          tweens[i].res();
+          tweens.splice(i, 1);
+        }
+      }
+      const from = Array.isArray(obj[key]) ? obj[key].slice() : obj[key];
+      if (dur <= 0) {
+        obj[key] = Array.isArray(to) ? to.slice() : to;
+        res();
+        return;
+      }
+      tweens.push({ obj, key, from, to, dur, t0: performance.now(), ease, res });
+    });
+  }
+  function updateTweens(now) {
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const t = tweens[i];
+      const k = Math.min(1, (now - t.t0) / t.dur);
+      const e = t.ease(k);
+      if (Array.isArray(t.from)) t.obj[t.key] = t.from.map((f, j) => f + (t.to[j] - f) * e);
+      else t.obj[t.key] = t.from + (t.to - t.from) * e;
+      if (k >= 1) {
+        tweens.splice(i, 1);
+        t.res();
+      }
+    }
+  }
+  function flyCam(v, dur = 1400) {
+    let yaw = v.yaw;
+    while (yaw - cam.yaw > Math.PI) yaw -= Math.PI * 2;
+    while (yaw - cam.yaw < -Math.PI) yaw += Math.PI * 2;
+    tween(cam, 'target', v.target, dur);
+    tween(cam, 'yaw', yaw, dur);
+    tween(cam, 'pitch', v.pitch, dur);
+    return tween(cam, 'dist', v.dist, dur);
+  }
+  const moveModule = (pos, rx, dur) =>
+    Promise.all([tween(S.module, 'pos', pos, dur), tween(S.module, 'rx', rx, dur)]);
+
+  // ---------- transforms ----------
+  function lift() {
+    return 9 * S.explode;
+  }
+  function moduleMatrix() {
+    const m = S.module;
+    const ex = byKey.module.explode;
+    const e = S.explode;
+    return M4.chain(
+      T(ex[0] * e, ex[1] * e + lift(), ex[2] * e),
+      T(m.pos[0], m.pos[1], m.pos[2]),
+      M4.rotX(m.rx)
+    );
+  }
+  function partMatrix(p) {
+    const e = S.explode;
+    const L = lift();
+    if (p.group === 'module') return moduleMatrix();
+    if (p.group === 'handle')
+      return T(p.pos[0] + p.explode[0] * e, p.pos[1] + S.handle + p.explode[1] * e + L, p.pos[2] + p.explode[2] * e);
+    if (p.key === 'guards') {
+      const s = 1 + 0.12 * e;
+      return M4.mul(T(p.pos[0], p.pos[1] + L, p.pos[2]), M4.scale(s, s, s));
+    }
+    if (p.key === 'eject') return T(p.pos[0] + p.explode[0] * e, p.pos[1] - S.eject * 0.28 + p.explode[1] * e + L, p.pos[2] + p.explode[2] * e);
+    if (p.key === 'tray' || p.key === 'seat') return T(p.pos[0], p.pos[1], p.pos[2]);
+    if (p.spark !== undefined) return sparkMatrix(p.spark);
+    return T(p.pos[0] + p.explode[0] * e, p.pos[1] + p.explode[1] * e + L, p.pos[2] + p.explode[2] * e);
+  }
+  function sparkMatrix(i) {
+    const a = M4.point(moduleMatrix(), [-4.6, 1.4, 2.7]);
+    const pad = byKey.pad;
+    const b = [pad.pos[0], pad.pos[1] + 1.4 + lift(), pad.pos[2]];
+    const u = (performance.now() / 1000 * 0.55 + i / 6) % 1;
+    const mid = V3.add(V3.lerp(a, b, 0.5), [0, 4.5, 0]);
+    const p = V3.lerp(V3.lerp(a, mid, u), V3.lerp(mid, b, u), u);
+    return T(p[0], p[1], p[2]);
+  }
+  function sparkAlpha(i) {
+    const u = (performance.now() / 1000 * 0.55 + i / 6) % 1;
+    return S.flow * Math.sin(u * Math.PI);
+  }
+
+  // ---------- frame ----------
+  let viewProj = M4.ident();
+  let eye = [0, 0, 0];
+  function cameraMatrices() {
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+    const cp = Math.cos(cam.pitch);
+    eye = V3.add(cam.target, [cam.dist * cp * Math.sin(cam.yaw), cam.dist * Math.sin(cam.pitch), cam.dist * cp * Math.cos(cam.yaw)]);
+    const proj = M4.perspective((32 * Math.PI) / 180, w / h, 1, 3000);
+    const view = M4.lookAt(eye, cam.target, [0, 1, 0]);
+    viewProj = M4.mul(proj, view);
+  }
+
+  const GREEN = hexLin('#3FCB72');
+  const ORANGE = Model.ACCENT;
+  function buildItems(t) {
+    const items = [];
+    for (const p of parts) {
+      let alpha = 1;
+      if (p.key === 'phone') alpha = S.props.phone;
+      else if (p.key === 'tray') alpha = S.props.tray;
+      else if (p.key === 'seat') alpha = S.props.seat;
+      else if (p.spark !== undefined) alpha = sparkAlpha(p.spark);
+      if (alpha <= 0.003) continue;
+      const M = partMatrix(p);
+      const hi = S.selected && p.n === S.selected ? 0.55 + 0.35 * Math.sin(t * 4) : 0;
+      for (const g of p.gl) {
+        const base = g.mat === 'spark' ? { color: ORANGE, metal: 0, rough: 0.4 } : mats[g.mat];
+        const mat = Object.assign({}, base, { alpha });
+        if (g.mat === 'spark') mat.emis = [2.4, 0.75, 0.25];
+        if (g.led) {
+          const pulse = S.ledGreen > 0.5 ? 0.65 + 0.35 * Math.sin(t * 5) : 1;
+          const c = V3.lerp(ORANGE, GREEN, S.ledGreen);
+          mat.emis = V3.mul(c, 2.2 * S.led * pulse);
+        }
+        if (g.glow) mat.emis = V3.mul(ORANGE, 1.6 * S.padGlow * (0.75 + 0.25 * Math.sin(t * 3)));
+        if (g.screen) {
+          const c = V3.lerp([0.85, 0.1, 0.04], GREEN, Math.min(1, S.charge * 1.4));
+          mat.emis = V3.mul(c, 0.32);
+        }
+        items.push({ mesh: g.mesh, model: g.local ? M4.mul(M, g.local) : M, mat, hi, pickId: p.prop ? 0 : p.id });
+      }
+    }
+    return items;
+  }
+
+  function blobs() {
+    const L = lift();
+    const k = 1 - Math.min(0.6, L / 20);
+    return [
+      { x: 0, z: 0, hx: 20.5, hz: 12, k, r: 3 },
+      { x: 62, z: 0, hx: 21, hz: 15, k: S.props.tray * 0.9, r: 1 },
+      { x: -62, z: -6, hx: 24, hz: 5, k: S.props.seat * 0.9, r: 4 },
+    ];
+  }
+
+  // ---------- labels ----------
+  const labelsEl = $('#labels');
+  const tagEls = components.map((p) => {
+    const b = document.createElement('button');
+    b.className = 'tag';
+    b.innerHTML = `<b>${p.n}</b><span>${p.name}</span>`;
+    b.setAttribute('aria-label', p.name);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      select(p.n, true);
+    });
+    labelsEl.appendChild(b);
+    return { p, el: b };
+  });
+  function project(world) {
+    const c = M4.point(viewProj, world);
+    if (c[3] <= 0) return null;
+    return [(c[0] * 0.5 + 0.5) * canvas.clientWidth, (1 - (c[1] * 0.5 + 0.5)) * canvas.clientHeight];
+  }
+  function anchorWorld(p) {
+    return M4.point(partMatrix(p), p.anchor || [0, 0, 0]);
+  }
+  const floatEl = $('#floattag');
+  function updateOverlays() {
+    const show = S.labels && S.mode === 'explore';
+    for (const { p, el } of tagEls) {
+      const s = show ? project(anchorWorld(p)) : null;
+      if (!s) {
+        el.style.display = 'none';
+        continue;
+      }
+      el.style.display = '';
+      el.style.transform = `translate(${s[0] - 13}px, ${s[1] - 13}px)`;
+      el.classList.toggle('on', S.selected === p.n);
+    }
+    if (S.float) {
+      let w;
+      if (S.float.at === 'phone') w = M4.point(partMatrix(byKey.phone), [0, 1, 0]);
+      else w = M4.point(moduleMatrix(), [0, 1.6, 0]);
+      const s = project(w);
+      const text = typeof S.float.text === 'function' ? S.float.text() : S.float.text;
+      if (s) {
+        floatEl.hidden = false;
+        floatEl.textContent = text;
+        floatEl.style.left = s[0] + 'px';
+        floatEl.style.top = s[1] + 'px';
+      }
+    } else floatEl.hidden = true;
+
+    if (S.timer) {
+      const k = Math.min(1, (performance.now() - S.timer.t0) / S.timer.dur);
+      $('#timer').hidden = false;
+      $('#timer-bar').style.strokeDashoffset = String(176 * (1 - k));
+      $('#timer-t').textContent = k >= 1 ? '5 s ✓' : (k * 5).toFixed(1) + ' s';
+    } else $('#timer').hidden = true;
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  let dragging = false;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    updateTweens(now);
+    if (S.autorotate && !dragging && S.mode === 'explore') cam.yaw += dt * 0.18;
+    cameraMatrices();
+    const items = buildItems(now / 1000);
+    R.draw(items, viewProj, eye, blobs(), now / 1000);
+    updateOverlays();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- input ----------
+  const pointers = new Map();
+  let downAt = null, pinch0 = 0, dist0 = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 1) downAt = [e.clientX, e.clientY, performance.now()];
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      dist0 = cam.dist;
+    }
+    dragging = true;
+    canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 1) {
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      stopCamTweens();
+      cam.yaw -= dx * 0.008;
+      cam.pitch = Math.max(-0.1, Math.min(1.35, cam.pitch + dy * 0.006));
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      stopCamTweens();
+      cam.dist = clampDist(dist0 * (pinch0 / Math.max(d, 1)));
+    }
+  });
+  const end = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      dragging = false;
+      canvas.classList.remove('dragging');
+      if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5 && performance.now() - downAt[2] < 500) {
+        const r = canvas.getBoundingClientRect();
+        handleClick(e.clientX - r.left, e.clientY - r.top);
+      }
+      downAt = null;
+    }
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    stopCamTweens();
+    cam.dist = clampDist(cam.dist * Math.exp(e.deltaY * 0.001));
+  }, { passive: false });
+  const clampDist = (d) => Math.max(38, Math.min(340, d));
+  function stopCamTweens() {
+    for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === cam) { tweens[i].res(); tweens.splice(i, 1); }
+  }
+
+  function handleClick(x, y) {
+    if (S.mode !== 'explore') return;
+    const id = R.pickAt(buildItems(performance.now() / 1000), viewProj, x, y);
+    const p = parts.find((q) => q.id === id);
+    select(p ? p.n : 0, false);
+  }
+
+  // ---------- panel: explore ----------
+  const infoH = $('#info-h'), infoP = $('#info-p');
+  const partsList = $('#parts');
+  components.forEach((p) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button data-n="${p.n}"><b>${p.n}</b><span>${p.name}</span></button>`;
+    li.querySelector('button').addEventListener('click', () => select(p.n, true));
+    partsList.appendChild(li);
+  });
+
+  function select(n, focus) {
+    S.selected = S.selected === n && !focus ? 0 : n;
+    partsList.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) === S.selected));
+    const p = components.find((c) => c.n === S.selected);
+    if (p) {
+      infoH.textContent = p.name;
+      infoP.textContent = p.info;
+      if (focus) {
+        const a = anchorWorld(p);
+        flyCam({ target: V3.lerp(VIEWS.home.target, a, 0.55), yaw: cam.yaw, pitch: cam.pitch, dist: Math.min(cam.dist, 105) }, 800);
+      }
+    } else {
+      infoH.textContent = 'Click any part';
+      infoP.textContent = 'Click a component on the model or in the list to see what it does.';
+    }
+  }
+
+  function renderSwatches() {
+    const ed = Model.EDITIONS[S.edition];
+    const box = $('#swatches');
+    box.innerHTML = '';
+    ed.colours.forEach((c) => {
+      const b = document.createElement('button');
+      b.className = 'sw' + (c.key === S.colour ? ' on' : '');
+      b.style.background = c.metal
+        ? `linear-gradient(135deg, ${c.hex} 0%, #ffffff55 45%, ${c.hex} 60%, ${c.hex} 100%), ${c.hex}`
+        : c.hex;
+      b.title = c.name;
+      b.setAttribute('aria-label', c.name);
+      b.addEventListener('click', () => {
+        S.colour = c.key;
+        applyMaterials();
+      });
+      box.appendChild(b);
+    });
+    const cur = ed.colours.find((c) => c.key === S.colour);
+    $('#colour-name').textContent = cur ? cur.name : '';
+  }
+  function applyMaterials() {
+    const ed = Model.EDITIONS[S.edition];
+    if (!ed.colours.find((c) => c.key === S.colour)) S.colour = ed.colours[0].key;
+    mats = Model.materials(S.edition, S.colour);
+    renderSwatches();
+    document.querySelectorAll('#editions button').forEach((b) => b.classList.toggle('on', b.dataset.edition === S.edition));
+  }
+  document.querySelectorAll('#editions button').forEach((b) =>
+    b.addEventListener('click', () => {
+      S.edition = b.dataset.edition;
+      applyMaterials();
+    })
+  );
+  renderSwatches();
+
+  $('#explode').addEventListener('input', (e) => {
+    if (S.mode !== 'explore') return;
+    tween(S, 'explode', Number(e.target.value) / 100, 300, Ease.out);
+  });
+  $('#btn-handle').addEventListener('click', (e) => {
+    const up = S.handle < 15;
+    tween(S, 'handle', up ? 32 : 0, 900);
+    e.currentTarget.classList.toggle('on', up);
+    e.currentTarget.textContent = up ? 'Retract handle' : 'Extend handle';
+  });
+  $('#btn-labels').addEventListener('click', (e) => {
+    S.labels = !S.labels;
+    e.currentTarget.classList.toggle('on', S.labels);
+    e.currentTarget.textContent = S.labels ? 'Labels on' : 'Labels off';
+  });
+  $('#btn-rotate').addEventListener('click', (e) => {
+    S.autorotate = !S.autorotate;
+    e.currentTarget.classList.toggle('on', S.autorotate);
+  });
+  $('#btn-reset').addEventListener('click', () => flyCam(VIEWS.home, 900));
+
+  // ---------- panel: how it works ----------
+  const STEPS = [
+    { title: 'Charge everything', short: 'Phone on the lid, laptop on USB-C.',
+      text: 'The 99 Wh module powers your phone on the wireless pad and up to three devices through its USB-C PD ports, while you walk to the gate.' },
+    { title: 'Eject in five seconds', short: 'One press, module out.',
+      text: 'Press the orange button and lift. The module is out in about five seconds: no tools, no unpacking at security.' },
+    { title: 'Into the tray', short: '99 Wh is etched on top.',
+      text: 'The rating is laser-etched on the module, so security can check it without opening your bag. The case goes through like any other.' },
+    { title: 'Seat pocket', short: 'A power bank on its own.',
+      text: 'On board, the module works alone as a USB-C power bank, exactly where airline rules want batteries: with you in the cabin.' },
+    { title: 'Click back in', short: 'Swap or spare at any boutique.',
+      text: 'After the flight it clicks back in. Batteries age, shells don’t: swap the module at a RIMOWA boutique (€150) or carry a spare (€250).' },
+  ];
+  const stepsEl = $('#steps');
+  STEPS.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button><b>${i + 1}</b><span><strong>${s.title}</strong><small>${s.short}</small></span></button>`;
+    li.querySelector('button').addEventListener('click', () => {
+      autoplay = false;
+      updatePlay();
+      runStep(i);
+    });
+    stepsEl.appendChild(li);
+  });
+
+  let stepToken = 0;
+  let autoplay = false;
+  function updatePlay() {
+    $('#btn-play').textContent = autoplay ? '❚❚ Pause' : '▶ Play all';
+  }
+  function showCaption(i) {
+    const c = $('#caption');
+    c.hidden = false;
+    c.style.animation = 'none';
+    void c.offsetWidth;
+    c.style.animation = '';
+    $('#cap-k').textContent = `Step ${i + 1} of ${STEPS.length}`;
+    $('#cap-h').textContent = STEPS[i].title;
+    $('#cap-p').textContent = STEPS[i].text;
+    stepsEl.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+  }
+
+  async function moduleHome(alive, fast) {
+    const p = S.module.pos;
+    if (V3.len(V3.sub(p, HOME)) < 0.5 && Math.abs(S.module.rx) < 0.01) return;
+    const top = HOME[1] + 11;
+    await moveModule([p[0], Math.max(p[1], top), p[2]], 0, fast ? 500 : 900);
+    if (!alive()) return;
+    await moveModule([HOME[0], top, HOME[2]], 0, fast ? 900 : 1500);
+    if (!alive()) return;
+    await moveModule(HOME, 0, fast ? 500 : 900);
+  }
+
+  async function runStep(i) {
+    const tok = ++stepToken;
+    const alive = () => tok === stepToken && S.mode === 'how';
+    S.step = i;
+    S.float = null;
+    S.timer = null;
+    showCaption(i);
+    tween(S, 'explode', 0, 500);
+    tween(S, 'handle', 0, 600);
+    if (i !== 0) {
+      tween(S.props, 'phone', 0, 400);
+      tween(S, 'flow', 0, 300);
+      tween(S, 'padGlow', 0, 400);
+      S.ledGreen = 0;
+    }
+    if (i !== 2) tween(S.props, 'tray', 0, 600);
+    if (i !== 3) tween(S.props, 'seat', 0, 600);
+
+    if (i === 0) {
+      flyCam(VIEWS.charge);
+      await moduleHome(alive, true);
+      if (!alive()) return;
+      S.charge = 0.03;
+      S.ledGreen = 1;
+      tween(S, 'led', 1, 300);
+      await tween(S.props, 'phone', 1, 600);
+      if (!alive()) return;
+      S.float = { at: 'phone', text: () => `Phone ${Math.round(S.charge * 100)}%` };
+      tween(S, 'padGlow', 1, 500);
+      tween(S, 'flow', 1, 400);
+      await tween(S, 'charge', 1, 6000, Ease.lin);
+      if (!alive()) return;
+      tween(S, 'flow', 0, 600);
+      tween(S, 'padGlow', 0.3, 800);
+    } else if (i === 1) {
+      flyCam(VIEWS.eject);
+      await moduleHome(alive, true);
+      if (!alive()) return;
+      tween(S, 'led', 1, 300);
+      S.timer = { t0: performance.now(), dur: 5000 };
+      await tween(S, 'eject', 1, 220);
+      await tween(S, 'eject', 0, 260);
+      if (!alive()) return;
+      await moveModule([HOME[0], HOME[1] + 0.7, HOME[2]], 0, 600);
+      if (!alive()) return;
+      await moveModule([HOME[0], HOME[1] + 9, HOME[2]], 0, 1900);
+      if (!alive()) return;
+      await moveModule([HOME[0], HOME[1] + 11, HOME[2] + 9], -0.35, 1900);
+    } else if (i === 2) {
+      flyCam(VIEWS.tray);
+      await tween(S.props, 'tray', 1, 600);
+      if (!alive()) return;
+      const p = S.module.pos;
+      await moveModule([p[0], Math.max(p[1], HOME[1] + 11), p[2]], 0, 700);
+      if (!alive()) return;
+      await moveModule([62, 24, 0], 0, 1700);
+      if (!alive()) return;
+      await moveModule([62, 2.45, 0], 0, 1000);
+      if (!alive()) return;
+      S.float = { at: 'module', text: '99 Wh · laser-etched' };
+    } else if (i === 3) {
+      flyCam(VIEWS.seat);
+      tween(S.props, 'seat', 1, 800);
+      const p = S.module.pos;
+      await moveModule([p[0], Math.max(p[1], HOME[1] + 11), p[2]], 0, 800);
+      if (!alive()) return;
+      await moveModule([-62, 54, 0.2], -Math.PI / 2, 2000);
+      if (!alive()) return;
+      await moveModule([-62, 38.5, 0.2], -Math.PI / 2, 1100);
+      if (!alive()) return;
+      S.float = { at: 'module', text: 'Works alone as a USB-C power bank' };
+    } else if (i === 4) {
+      flyCam(VIEWS.home);
+      await moduleHome(alive, false);
+      if (!alive()) return;
+      S.float = { at: 'module', text: 'Click. Ready for the next flight.' };
+    }
+    if (autoplay && alive()) {
+      await new Promise((r) => setTimeout(r, 2600));
+      if (!autoplay || !alive()) return;
+      if (i < STEPS.length - 1) runStep(i + 1);
+      else {
+        autoplay = false;
+        updatePlay();
+      }
+    }
+  }
+
+  $('#btn-prev').addEventListener('click', () => {
+    autoplay = false;
+    updatePlay();
+    runStep(Math.max(0, S.step - 1));
+  });
+  $('#btn-next').addEventListener('click', () => {
+    autoplay = false;
+    updatePlay();
+    runStep(Math.min(STEPS.length - 1, S.step + 1));
+  });
+  $('#btn-play').addEventListener('click', () => {
+    autoplay = !autoplay;
+    updatePlay();
+    if (autoplay) runStep(S.step >= STEPS.length - 1 || S.step < 0 ? 0 : S.step + 1);
+  });
+
+  // ---------- tabs ----------
+  function setTab(tab) {
+    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    document.querySelectorAll('.pane').forEach((p) => (p.hidden = p.dataset.pane !== tab));
+    const wasHow = S.mode === 'how';
+    S.mode = tab === 'how' ? 'how' : 'explore';
+    if (S.mode === 'how' && !wasHow) {
+      select(0, false);
+      S.autorotate = false;
+      $('#btn-rotate').classList.remove('on');
+      $('#explode').value = 0;
+      $('#hint').hidden = true;
+      runStep(0);
+    } else if (S.mode === 'explore' && wasHow) {
+      stepToken++;
+      autoplay = false;
+      updatePlay();
+      S.step = -1;
+      S.float = null;
+      S.timer = null;
+      $('#caption').hidden = true;
+      $('#hint').hidden = false;
+      tween(S.props, 'phone', 0, 400);
+      tween(S.props, 'tray', 0, 500);
+      tween(S.props, 'seat', 0, 500);
+      tween(S, 'flow', 0, 300);
+      tween(S, 'padGlow', 0, 300);
+      S.ledGreen = 0;
+      tween(S, 'led', 0.5, 300);
+      const tok = stepToken;
+      moduleHome(() => tok === stepToken, true);
+      flyCam(VIEWS.home);
+    }
+  }
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+  // Deep links: #how starts the walkthrough, #specs opens the specs.
+  if (location.hash === '#how') setTab('how');
+  if (location.hash === '#specs') setTab('specs');
+
+  // for testing / embedding
+  window.PC.app = { S, cam, runStep, setTab, select };
+})();
+
+</script>
+</body>
+</html>
